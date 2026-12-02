@@ -244,16 +244,7 @@ def extract_results(folder_paths: List[str], only_most_recent: bool, ignore_subc
                             model_name: str = data["model_name"]
                             fewshot_as_multiturn = data.get("fewshot_as_multiturn", False)
                             chat_template = bool(data.get("chat_template", None))
-                            config_keys = list(data.get("configs", {}).keys())
-                            enable_thinking = False
-                            if config_keys:
-                                num_fewshot = data.get("configs")[config_keys[0]].get("num_fewshot", 0)
-
-                                # special case for babilong_longctx where we grab metadata from the config
-                                babi_max_seq_lengths = data.get("configs")[config_keys[0]].get("metadata", {}).get("max_seq_lengths", None)
-
-                                # thinking models
-                                enable_thinking = data.get("configs")[config_keys[0]].get("metadata", {}).get("enable_thinking", False)
+                            configs = data.get("configs", {})
 
                             # Determine main task and subtasks from groups
                             groups = data.get("groups", {})
@@ -279,6 +270,15 @@ def extract_results(folder_paths: List[str], only_most_recent: bool, ignore_subc
                                 # If main_task is still None, use the first task as main task
                                 if main_task is None and i == 0:
                                     main_task = task
+
+                                task_config = configs.get(task, {})
+                                if task in groups and task not in configs:
+                                    members = data.get("group_subtasks", {}).get(task, [])
+                                    task_config = next((configs[name] for name in members if name in configs), {})
+                                num_fewshot = task_config.get("num_fewshot", 0)
+                                metadata = task_config.get("metadata") or {}
+                                babi_max_seq_lengths = metadata.get("max_seq_lengths")
+                                enable_thinking = metadata.get("enable_thinking", False)
 
                                 task_complete_name = task + (" | ct" if chat_template else "") + " | " + str(num_fewshot)
                                 if enable_thinking:
