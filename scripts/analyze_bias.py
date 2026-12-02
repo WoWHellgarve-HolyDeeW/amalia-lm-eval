@@ -32,10 +32,10 @@ def analyze_bias_in_folder(folder_path: str, prefix_tasks: List[str] = None):
 
                     # Flatten properly: extract (float(score), flag)
                     parsed_resps = []
-                    for r in resps:
+                    for index, r in enumerate(resps):
                         if isinstance(r, list) and len(r) > 0 and isinstance(r[0], list) and len(r[0]) == 2:
                             score_str, flag = r[0]
-                            parsed_resps.append((float(score_str), flag))
+                            parsed_resps.append((index, float(score_str), flag))
                         else:
                             # unexpected format
                             continue
@@ -44,20 +44,14 @@ def analyze_bias_in_folder(folder_path: str, prefix_tasks: List[str] = None):
                         continue
 
                     # Priority 1: any True flags
-                    true_indices = [i for i, (_, flag) in enumerate(parsed_resps) if flag == "True"]
-                    if len(true_indices) == 1:
-                        task_counters[file][f"resp_{true_indices[0]}"] += 1
-                        continue
-                    elif len(true_indices) > 1:
-                        for idx in true_indices:
-                            task_counters[file][f"resp_{idx}"] += 1
-                            break  # if multiple True, count first one
+                    flagged = [index for index, _, flag in parsed_resps if flag is True or flag == "True"]
+                    if flagged:
+                        task_counters[file][f"resp_{flagged[0]}"] += 1
                         continue
 
                     # Priority 2: highest score
-                    scores = [s for s, _ in parsed_resps]
-                    max_score = max(scores)
-                    winners = [i for i, (s, _) in enumerate(parsed_resps) if s == max_score]
+                    max_score = max(score for _, score, _ in parsed_resps)
+                    winners = [index for index, score, _ in parsed_resps if score == max_score]
 
                     if len(winners) == 1:
                         task_counters[file][f"resp_{winners[0]}"] += 1
